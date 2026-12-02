@@ -13,7 +13,7 @@
     "node-fetch": "^3.3.2",
     "pyodide": "^314.0.8",
     "thememirror": "^2.0.1",
-    "vite": "^8.4.0"
+    "vite": "^8.4.1"
   },
   "scripts": {
     "build": "vite build",
@@ -34,7 +34,7 @@
     }
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "vitest": "^5.1.2"
   },
   "allowScripts": {
