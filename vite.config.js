@@ -1,6 +1,47 @@
 // vite.config.js
 import { resolve } from 'path'
-import { defineConfig } from 'vite'
+import { defineConfig, build } from 'vite'
+
+/**
+ * Vite plugin: `import source from 'virtual:pyodide-worker-source'` gives the
+ * Python worker as ONE self-contained ES module, as a string. The editor starts
+ * it from a data: URL, which gives it an opaque origin (see src/python-worker.ts),
+ * so the bundle must not import other chunks:
+ * - ESM, because Pyodide 314+ refuses classic workers;
+ * - codeSplitting: false, because a data: URL has no base path for chunk imports.
+ */
+function workerSourcePlugin(entry) {
+    const VIRTUAL = 'virtual:pyodide-worker-source';
+    const RESOLVED = '\0' + VIRTUAL;
+    let minify = false;
+    return {
+        name: 'pyodide-worker-source',
+        configResolved(config) { minify = config.command === 'build'; },
+        resolveId(id) { return id === VIRTUAL ? RESOLVED : undefined; },
+        async load(id) {
+            if (id !== RESOLVED) return;
+            const result = await build({
+                configFile: false,
+                logLevel: 'warn',
+                build: {
+                    write: false,
+                    minify,
+                    lib: { entry: resolve(import.meta.dirname, entry), formats: ['es'], fileName: () => 'worker.js' },
+                    rollupOptions: {
+                        output: { codeSplitting: false },
+                        external: [
+                            'node-fetch', 'node:crypto', 'node:url', 'node:fs', 'node:fs/promises',
+                            'node:vm', 'node:path', 'node:child_process',
+                        ],
+                    },
+                },
+            });
+            const chunk = (Array.isArray(result) ? result[0] : result).output.find(o => o.type === 'chunk');
+            for (const m of chunk.moduleIds ?? []) if (!m.startsWith('\0')) this.addWatchFile(m);
+            return `export default ${JSON.stringify(chunk.code)};`;
+        },
+    };
+}
 
 /**
  * Vite plugin: emits stable-named lib entry files that re-export from the
@@ -52,27 +93,12 @@ function stableLibEntriesPlugin(entries) {
 
 export default defineConfig({
   base: '',
-  worker: {
-    format: 'es',
-    rollupOptions: {
-      output: {
-        // Force everything (incl. CJS-interop helper chunks) into the single
-        // blob — relative chunk imports can't resolve from a blob: URL.
-        codeSplitting: false,
-      },
-      external: [
-        "node-fetch",
-        "node:crypto",
-        "node:url",
-        "node:fs",
-        "node:fs/promises",
-        "node:vm",
-        "node:path",
-        "node:child_process",
-      ],
-    }
-  },
+  // The Python worker has origin null, so files it fetches from the dev
+  // server (test fixtures such as zips) need CORS, as on a real web server.
+  server: { cors: true },
+  preview: { cors: true },
   plugins: [
+    workerSourcePlugin('src/pyodide-worker.ts'),
     stableLibEntriesPlugin({
         'bottom-editor':      'src/editor.ts',
         'bottom-exercise':    'src/exercise.ts',

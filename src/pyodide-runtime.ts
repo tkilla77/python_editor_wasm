@@ -167,13 +167,14 @@ export class PyodideRuntime {
         if (!worker) return [];
         return new Promise(resolve => {
             const onMsg = (ev: MessageEvent) => {
-                if (ev.data?.type === 'zipLoaded' && ev.data.url === url) {
+                if (ev.data?.type === 'zipLoaded' && ev.data.url === new URL(url, document.baseURI).href) {
                     worker.removeEventListener('message', onMsg as any);
                     resolve(ev.data.files ?? []);
                 }
             };
             worker.addEventListener('message', onMsg as any);
-            worker.postMessage({ type: 'loadZip', url });
+            // The worker is started from a data: URL, so it has no base URL of its own.
+            worker.postMessage({ type: 'loadZip', url: new URL(url, document.baseURI).href });
         });
     }
 

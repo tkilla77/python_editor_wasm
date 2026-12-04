@@ -979,8 +979,27 @@ so any <code>.py</code> files inside are directly importable.</p>
 zip's text files also appear as tabs, so students can read and edit them. Binary files, folders
 and hidden files stay in the filesystem without a tab. Revert restores the zip's original contents.</p>
 <blockquote>
-<p><strong>CORS required.</strong> The server hosting the zip must send <code>Access-Control-Allow-Origin: *</code> (or the page origin).</p>
+<p><strong>CORS required.</strong> The server hosting the zip must send <code>Access-Control-Allow-Origin: *</code>,
+even when the zip lies on the same site as the page: Python runs isolated from the page (see
+<a href="#security">Security</a>). The same applies to data files that programs download themselves.</p>
 </blockquote>
+<hr>
+<h2 id="security">Security</h2>
+<p>Student code runs in a worker that is isolated from the page that embeds the editor. Python can't
+read or change the page, its requests carry none of the site's cookies, and it can't read the
+site's pages or storage: to the site, it looks like code from an unknown website. This holds even
+for code downloaded at run time, so it is reasonably safe to run code you didn't write yourself.</p>
+<p>The browser gives that protection to the student code, not to the editor's own script. Including
+the editor means trusting where it is loaded from, as with any script. Site admins can load a pinned
+version (<code>/editor/stable/</code> or a versioned path) or host the files themselves.</p>
+<p>Two limits remain:</p>
+<ul>
+<li><strong>Grading happens in the browser.</strong> Tests run next to the student's code, and the result
+is reported by the student's browser, so a determined student can fake a pass. Treat automatic results
+as feedback, not as proof.</li>
+<li><strong>Content Security Policy.</strong> On sites with a strict CSP, <code>worker-src</code> must allow
+<code>data:</code>, since that is how the worker is started.</li>
+</ul>
 <hr>
 <h2>Programmatic use</h2>
 <p>The element exposes a few properties and methods:</p>

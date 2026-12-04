@@ -3,7 +3,7 @@ import { customElement, property, state, query } from 'lit/decorators.js'
 import { EditorView, Decoration, WidgetType, GutterMarker, gutter, lineNumbers, type DecorationSet } from "@codemirror/view"
 import { StateEffect, StateField, RangeSet } from "@codemirror/state"
 import { setDiagnostics, type Diagnostic } from '@codemirror/lint'
-import PyodideWorker from './pyodide-worker.ts?worker&inline';
+import { createPythonWorker } from './python-worker.js';
 import { joinSession, leaveSession, type MemberCallbacks, EditorHandle } from './session-registry.js';
 import type { TestReport, TestResult } from './pyodide-runtime.js';
 export type { TestReport, TestResult };
@@ -756,7 +756,7 @@ export class BottomEditor extends LitElement {
         this.runtime = joinSession(
             this.session || '__default__',
             this._memberCallbacks,
-            () => new PyodideWorker() as unknown as Worker,
+            createPythonWorker,
             undefined,
             this._parseTimeout(),
         );
