@@ -2,6 +2,8 @@ import { LitElement, html, unsafeCSS } from 'lit'
 import { customElement, query } from 'lit/decorators.js'
 import styles from './bottom-editor-output.css?inline';
 import { appendOutput } from './output-buffer.js';
+import './bottom-editor-input.js';
+import type { BottomEditorInput } from './bottom-editor-input.js';
 
 @customElement('bottom-editor-output')
 export class BottomEditorOutput extends LitElement {
@@ -12,6 +14,9 @@ export class BottomEditorOutput extends LitElement {
 
     @query('#log')
     private _log?: HTMLElement;
+
+    @query('bottom-editor-input')
+    readonly input?: BottomEditorInput;
 
     get outputText(): string { return this._output?.value ?? ''; }
     get logText(): string { return this._log?.textContent ?? ''; }
@@ -33,6 +38,7 @@ export class BottomEditorOutput extends LitElement {
 
     render() {
         return html`
+            <div id="console">
             <textarea readonly id="output" name="output"></textarea>
             <details id="log-details">
                 <summary title="System log">
@@ -42,6 +48,8 @@ export class BottomEditorOutput extends LitElement {
                     </svg>
                 </summary>
                 <div id="log"></div>
-            </details>`;
+            </details>
+            </div>
+            <bottom-editor-input></bottom-editor-input>`;
     }
 }

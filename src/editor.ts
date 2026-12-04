@@ -12,6 +12,8 @@ import { createPythonEditor } from './codemirror-setup.js';
 import './bottom-editor-output.js';
 import './bottom-editor-buttons.js';
 import './bottom-editor-canvas.js';
+import './bottom-editor-input.js';
+import type { BottomEditorInput } from './bottom-editor-input.js';
 import type { BottomEditorOutput } from './bottom-editor-output.js';
 import type { BottomEditorButtons } from './bottom-editor-buttons.js';
 import type { BottomEditorCanvas } from './bottom-editor-canvas.js';
@@ -111,12 +113,6 @@ const stepLineField = StateField.define<DecorationSet>({
     },
     provide: f => EditorView.decorations.from(f),
 });
-
-// Allow Python code to call input() via a browser prompt.
-declare global {
-    function input_fixed(msg: string): string | null;
-}
-globalThis.input_fixed = (msg: string) => prompt(msg);
 
 /** added: created by the user, not part of the authored set. zip: original text when the file came from the zip. */
 type FileEntry = { name: string; code: string; initialCode: string; added?: boolean; zip?: string };
@@ -764,6 +760,22 @@ export class BottomEditor extends LitElement {
             undefined,
             this._parseTimeout(),
         );
+        this.runtime.setInputHandler(prompt => this._askInput(prompt));
+    }
+
+    /** The field answering input(): in the console, or under the code when there is none. */
+    private get _inputField(): BottomEditorInput | null {
+        return this._output?.input ?? this.renderRoot.querySelector('bottom-codewrap > bottom-editor-input');
+    }
+
+    private async _askInput(prompt: string): Promise<string | null> {
+        if (this.showswitcher && !this._swConsole) this._toggleSwConsole();
+        await this.updateComplete;
+        const field = this._inputField;
+        if (!field) return null;
+        const value = await field.request(prompt);
+        if (value !== null) this._output?.addOutput(prompt + value + '\n');
+        return value;
     }
 
     override connectedCallback() {
@@ -935,6 +947,11 @@ export class BottomEditor extends LitElement {
     }
 
     private _stop() {
+        const field = this._inputField;
+        if (field?.pending) {
+            field.cancel(); // the program raises KeyboardInterrupt
+            return;
+        }
         if (!this._stepping) {
             this.runtime.interrupt();
             return;
@@ -1006,6 +1023,7 @@ export class BottomEditor extends LitElement {
             if (this._offscreenCanvas && !this._swCanvas) this._swCanvasHasNew = true;
             this._endStepping();
             this._updateStepLine(null);
+            this._inputField?.cancel();
         }
     }
 
@@ -1084,6 +1102,7 @@ export class BottomEditor extends LitElement {
             if (this._offscreenCanvas && !this._swCanvas) this._swCanvasHasNew = true;
             this._endStepping();
             this._updateStepLine(null);
+            this._inputField?.cancel();
         }
     }
 
@@ -1286,6 +1305,7 @@ export class BottomEditor extends LitElement {
                     ${tabBar}
                     <bottom-code id="code"></bottom-code>
                     ${stepBar}
+                    ${hasOutput || this.showswitcher ? nothing : html`<bottom-editor-input></bottom-editor-input>`}
                 </bottom-codewrap>
                 ${outputArea}
                 <bottom-editor-buttons

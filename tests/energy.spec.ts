@@ -192,7 +192,6 @@ test('turtle drawing appears step by step', async ({ page }) => {
 
 test('input() works while stepping', async ({ page }) => {
     await withoutIsolation(page);
-    page.on('dialog', (d: any) => d.accept('21'));
     await page.goto('/tests/fixtures/basic.html');
     await page.evaluate(() => (document.querySelector('bottom-editor') as any)?.ready, { timeout: 75_000 });
     await page.evaluate(() => {
@@ -204,6 +203,9 @@ test('input() works while stepping', async ({ page }) => {
     const ed = 'document.querySelector("bottom-editor")';
     await page.waitForFunction(`${ed}._stepPaused && ${ed}.energy === 1`);
     await page.evaluate(`${ed}._doStep()`);
+    await page.waitForFunction(`${ed}._inputField?.pending`);
+    await page.keyboard.type('21');
+    await page.keyboard.press('Enter');
     await page.waitForFunction(`${ed}._stepPaused && ${ed}.energy === 2`);
     expect(await page.evaluate(`${ed}._stepLocals`)).toEqual({ n: '21' });
     await page.evaluate(`${ed}._doStep()`);

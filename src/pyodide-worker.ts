@@ -258,7 +258,7 @@ const STEP_GLOBALS = ['__step_update__', '__step_wait__', '__step_mode__', '__st
 const canStep = typeof (WebAssembly as any).Suspending === 'function';
 
 let py: any = null;
-let inputResolve: ((value: string) => void) | null = null;
+let inputResolve: ((value: string | undefined) => void) | null = null;
 /** 'off' = not stepping; 'wait' = pause before every line; 'free' = run, but yield now and then. */
 let stepState: 'off' | 'wait' | 'free' = 'off';
 let stepAborted = false;
@@ -423,11 +423,12 @@ async function init(baseURL: string, indexURL: string) {
             if (syncRun) { enforceBufferLimits(); flushStdout(); }
             else scheduleFlush();
         };
-        (self as any)._pyInput = (prompt: string): Promise<string> => {
+        // Cancel resolves with undefined, which Python sees as None (JS null would be jsnull).
+        (self as any)._pyInput = (prompt: string): Promise<string | undefined> => {
             flushStdout();
-            return new Promise<string>(resolve => {
+            return new Promise<string | undefined>(resolve => {
                 inputResolve = resolve;
-                post('input', { prompt });
+                post('input', { runId: currentRunId, prompt });
             });
         };
         await py.loadPackage('micropip', { messageCallback: (msg: string) => post('log', { data: msg }) });
@@ -451,7 +452,9 @@ class _Stdout:
 sys.stdout = _Stdout()
 async def _input(prompt=''):
     result = await _pyInput(str(prompt))
-    return result.to_py() if hasattr(result, 'to_py') else str(result) if result is not None else ''
+    if result is None:  # cancelled with Stop
+        raise KeyboardInterrupt
+    return str(result)
 builtins.input = _input
 `, { filename: '<bottom-init>' });
         await py.runPythonAsync(`\nfrom js import console\n`);
@@ -485,7 +488,7 @@ self.onmessage = async (ev: MessageEvent<Msg>) => {
             if (inputResolve) {
                 const resolve = inputResolve;
                 inputResolve = null;
-                resolve(typeof msg.value === 'string' ? msg.value : '');
+                resolve((msg as any).cancel ? undefined : typeof msg.value === 'string' ? msg.value : '');
             }
             return;
         }

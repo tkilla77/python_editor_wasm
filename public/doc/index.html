@@ -301,6 +301,16 @@ while True:
 </bottom-editor>
 
 <hr>
+<h2>Input</h2>
+<p>When a program calls <code>input()</code>, a line for the answer appears at the bottom of the
+console, after the question. Enter sends the answer; the question and the answer then stay in the
+output, as in a terminal. Stop cancels the question and ends the program. In editors without a
+console (<code>layout="canvas"</code>), the line appears under the code.</p>
+<bottom-editor>
+name = input("What is your name? ")
+print("Hello", name)
+</bottom-editor>
+<hr>
 <h2>Exercises</h2>
 <p><code>&lt;bottom-exercise&gt;</code> wraps <code>&lt;bottom-editor&gt;</code> with exercise semantics: a prompt,
 starter code, test assertions, and a results panel. The Run button runs the tests;

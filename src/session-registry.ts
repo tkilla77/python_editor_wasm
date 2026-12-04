@@ -59,6 +59,7 @@ export class EditorHandle {
     stepPause() { this._runtime.stepPause(); }
     stepAbort() { this._runtime.stepAbort(); }
     setBreakpoints(lines: number[]) { this._runtime.setBreakpoints(lines); }
+    setInputHandler(handler: (prompt: string) => Promise<string | null>) { this._runtime.setInputHandler(this.editorId, handler); }
     terminate() { /* managed by session */ }
 }
 
