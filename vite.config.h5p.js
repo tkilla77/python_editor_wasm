@@ -4,6 +4,7 @@
 // Output: h5p/H5P.BottomExercise-1.0/scripts/bottom-exercise.iife.js
 import { resolve } from 'path'
 import { defineConfig } from 'vite'
+import { workerSourcePlugin } from './vite-worker-source.js'
 
 export default defineConfig({
     publicDir: false,
@@ -14,20 +15,7 @@ export default defineConfig({
         // OAuth is unused in H5P context so the fallback placeholder is fine.
         'import.meta.url': '(document.currentScript?.src || (/^https?:/.test(location.href) ? location.href : "http://localhost/"))',
     },
-    worker: {
-        format: 'es',
-        rollupOptions: {
-            output: {
-                // Prevent CJS-interop helper chunks from being split out —
-                // relative imports can't resolve from a blob: URL.
-                codeSplitting: false,
-            },
-            external: [
-                'node-fetch', 'node:crypto', 'node:url', 'node:fs',
-                'node:fs/promises', 'node:vm', 'node:path', 'node:child_process',
-            ],
-        },
-    },
+    plugins: [workerSourcePlugin('src/pyodide-worker.ts')],
     build: {
         outDir: 'h5p/H5P.BottomExercise-1.0/scripts',
         emptyOutDir: false,
@@ -41,9 +29,7 @@ export default defineConfig({
             // Everything bundled — H5P iframe has no external module loader
             external: [],
             output: {
-                // Inline web workers as data URIs so the single JS file is
-                // self-contained and the LMS doesn't need to serve worker files
-                // at a predictable path.
+                // One self-contained file: the LMS serves no other chunks.
                 codeSplitting: false,
                 // Guard against double-execution (H5P may run the script in
                 // multiple instances or Lumi may reuse a frame). Makes all
