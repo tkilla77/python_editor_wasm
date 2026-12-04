@@ -106,24 +106,6 @@ export default defineConfig({
         'kara-editor-page':   'src/kara-editor-page.ts',
         'kara-exercise':      'src/kara-exercise.ts',
     }),
-    {
-      // Plugin to set COOP/COEP headers for SharedArrayBuffer support in dev/preview
-      name: 'coop-coep-headers',
-      configureServer(server) {
-        server.middlewares.use((req, res, next) => {
-          res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-          res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
-          next();
-        });
-      },
-      configurePreviewServer(server) {
-        server.middlewares.use((req, res, next) => {
-          res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
-          res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
-          next();
-        });
-      }
-    }
   ],
   build: {
     lib: {

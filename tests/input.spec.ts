@@ -26,7 +26,7 @@ const startRun = (page: any) => page.evaluate(() => { (window as any).__run = (w
 const finish = (page: any) => page.evaluate(() => (window as any).__run);
 const field = (page: any) => page.locator('bottom-editor bottom-editor-input input');
 
-test('input() asks in the console and echoes the answer', async ({ page }) => {
+test('input() asks in the console; the answer stays out of the output', async ({ page }) => {
     await addEditor(page, {}, 'print("start")\nname = input("Name? ")\nprint("Hi", name)');
     await startRun(page);
     await expect(field(page)).toBeFocused();
@@ -36,7 +36,7 @@ test('input() asks in the console and echoes the answer', async ({ page }) => {
     await page.keyboard.type('Alice');
     await page.keyboard.press('Enter');
     await finish(page);
-    expect(await page.evaluate(() => (window as any).__ed.outputText)).toBe('start\nName? Alice\nHi Alice\n');
+    expect(await page.evaluate(() => (window as any).__ed.outputText)).toBe('start\nHi Alice\n');
     await expect(field(page)).toHaveCount(0);
 });
 

@@ -773,9 +773,9 @@ export class BottomEditor extends LitElement {
         await this.updateComplete;
         const field = this._inputField;
         if (!field) return null;
-        const value = await field.request(prompt);
-        if (value !== null) this._output?.addOutput(prompt + value + '\n');
-        return value;
+        // The answer isn't copied into the output: it may be meant to stay
+        // hidden ("enter your secret number").
+        return field.request(prompt);
     }
 
     override connectedCallback() {

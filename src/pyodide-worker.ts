@@ -10,7 +10,6 @@ type Msg = {
     runId?: number,
     url?: string,
     canvas?: OffscreenCanvas,
-    interruptBuffer?: any,
     x?: number,
     y?: number,
     editorId?: string,
@@ -506,54 +505,6 @@ self.onmessage = async (ev: MessageEvent<Msg>) => {
             const resolve = stepResolve;
             stepResolve = null;
             resolve?.(cmd === 'abort' ? 'abort' : 'go');
-            return;
-        }
-
-        if (msg.type === 'interrupt') {
-            // Try to signal Pyodide to interrupt execution if supported.
-            try {
-                // Preferred API: py.interrupt() if exposed
-                if (py && typeof (py as any).interrupt === 'function') {
-                    (py as any).interrupt();
-                    post('interrupted');
-                    return;
-                }
-
-                // Fallback: attempt to call underlying wasm module abort function if available
-                if (py && (py as any)._module) {
-                    const m = (py as any)._module;
-                    if (typeof m.pyodide_interrupt === 'function') {
-                        (m as any).pyodide_interrupt();
-                        post('interrupted');
-                        return;
-                    }
-                    if (typeof m.abort === 'function') {
-                        try { (m as any).abort(); post('interrupted'); return; } catch(e) { }
-                    }
-                }
-
-                // If we get here, interrupt isn't supported from inside worker
-                post('interrupt-unavailable');
-            } catch (e: any) {
-                post('error', { error: String(e) });
-            }
-            return;
-        }
-        if (msg.type === 'setInterruptBuffer') {
-            try {
-                let buf = msg.interruptBuffer;
-                if (buf instanceof SharedArrayBuffer) {
-                    buf = new Uint8Array(buf);
-                }
-                if (py && typeof (py as any).setInterruptBuffer === 'function') {
-                    (py as any).setInterruptBuffer(buf);
-                    post('log', { data: 'Interrupt buffer set' });
-                } else {
-                    post('log', { data: 'py.setInterruptBuffer not available' });
-                }
-            } catch (e: any) {
-                post('error', { error: String(e) });
-            }
             return;
         }
 

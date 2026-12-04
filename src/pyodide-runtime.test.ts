@@ -83,13 +83,6 @@ describe('PyodideRuntime', () => {
         expect(onReady).toHaveBeenCalledOnce();
     });
 
-    it('sends setInterruptBuffer when SharedArrayBuffer is available', async () => {
-        const { rt } = makeRuntime(mock);
-        await startAndReady(mock, rt);
-        const bufMsg = mock.sent.find(m => m.type === 'setInterruptBuffer');
-        expect(bufMsg).toBeDefined();
-    });
-
     it('run() sends a run message and resolves on done', async () => {
         const { rt } = makeRuntime(mock);
         await startAndReady(mock, rt);
@@ -125,7 +118,7 @@ describe('PyodideRuntime', () => {
 
         vi.advanceTimersByTime(500);
         await expect(runPromise).rejects.toThrow('Execution timed out');
-        expect(onLog).toHaveBeenCalledWith(expect.stringContaining('Interrupt buffer'));
+        expect(onLog).not.toHaveBeenCalledWith(expect.stringContaining('SharedArrayBuffer'));
         vi.useRealTimers();
     });
 
@@ -161,20 +154,20 @@ describe('PyodideRuntime', () => {
         await expect(p).rejects.toThrow('Worker terminated');
     });
 
-    it('interrupt() writes SIGINT to interrupt buffer', async () => {
-        const { rt } = makeRuntime(mock);
+    it('interrupt() ends the run with KeyboardInterrupt and starts a new worker', async () => {
+        let spawned = 0;
+        const fresh = new MockWorker();
+        const { cb } = makeCallbacks();
+        const rt = new PyodideRuntime(cb, () => (spawned++ ? fresh : mock) as unknown as Worker, 'https://example.com/pyodide');
         await startAndReady(mock, rt);
 
-        // Find the buffer that was sent to the worker
-        const bufMsg = mock.sent.find(m => m.type === 'setInterruptBuffer');
-        const buf = bufMsg?.interruptBuffer as Uint8Array | undefined;
-
-        rt.run('while True: pass', makeOnStdout());
+        const run = rt.run('while True: pass', makeOnStdout());
         await flush();
         rt.interrupt();
-
-        if (buf) {
-            expect(buf[0]).toBe(2); // SIGINT
-        }
+        await expect(run).rejects.toMatchObject({ name: 'KeyboardInterrupt' });
+        expect(String(await run.catch(e => e))).toBe('KeyboardInterrupt');
+        expect(spawned).toBe(2);
+        expect(fresh.sent[0]).toMatchObject({ type: 'init' });
+        expect(mock.sent.some(m => m.type === 'setInterruptBuffer')).toBe(false);
     });
 });

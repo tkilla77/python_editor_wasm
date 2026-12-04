@@ -44,3 +44,33 @@ test('Python cannot reach the page through its window', async ({ page }) => {
     expect(out).toContain('document: False');
     expect(out).toContain('parent: False');
 });
+
+test('no SharedArrayBuffer errors when the editor starts', async ({ page }) => {
+    await page.goto('/tests/fixtures/basic.html');
+    const res = await page.evaluate(async () => {
+        const e = document.querySelector('bottom-editor') as any;
+        await e.ready;
+        await new Promise(r => setTimeout(r, 300));
+        return { out: e.outputText, log: e.logText };
+    });
+    expect(res.out + res.log).not.toContain('SharedArrayBuffer');
+});
+
+test('Stop ends an endless loop, and the editor keeps working', async ({ page }) => {
+    await page.goto('/tests/fixtures/basic.html');
+    const res = await page.evaluate(async () => {
+        const e = document.querySelector('bottom-editor') as any;
+        await e.ready;
+        e.sourceCode = 'while True:\n    pass';
+        const run = e.evaluatePython();
+        await new Promise(r => setTimeout(r, 500));
+        e._stop();
+        await run;
+        const stopped = e.outputText;
+        e.sourceCode = 'print("again", 6 * 7)';
+        await e.evaluatePython();
+        return { stopped, again: e.outputText };
+    });
+    expect(res.stopped.trim()).toBe('KeyboardInterrupt');
+    expect(res.again).toContain('again 42');
+});

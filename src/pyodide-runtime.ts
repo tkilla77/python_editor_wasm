@@ -39,7 +39,7 @@ export type RuntimeCallbacks = {
 };
 
 /**
- * Manages the Pyodide web worker lifecycle: spawning, messaging, interrupt
+ * Manages the Pyodide web worker lifecycle: spawning, messaging, stopping
  * handling, and run timeouts. Has no UI dependencies and can be tested or
  * replaced independently of the Lit component.
  */
@@ -61,7 +61,6 @@ export class PyodideRuntime {
     }>();
     /** Per editor: answers input() for that editor's runs (null = cancelled). */
     private inputHandlers = new Map<string, (prompt: string) => Promise<string | null>>();
-    private interruptBuffer?: Uint8Array;
     /** True when the browser supports JSPI, which stepping needs. Known once ready. */
     canStep = false;
     private _queue: Promise<void|TestReport> = Promise.resolve();
@@ -244,50 +243,19 @@ export class PyodideRuntime {
         this.worker?.postMessage({ type: 'stepCommand', cmd });
     }
 
-    /** Interrupt a running execution. Falls back to worker termination. */
+    /**
+     * Stop a running program. Python can only be interrupted mid-computation
+     * through shared memory, which embedding pages never provide, so the worker
+     * is replaced. Names defined in its session are lost.
+     */
     interrupt(): void {
-        this.callbacks.onLog('Interrupt requested.');
-        if (!this.worker) {
-            this.callbacks.onLog('No worker to interrupt.');
-            return;
-        }
-        if (this.interruptBuffer) {
-            try {
-                this.callbacks.onLog('Sending SIGINT via interrupt buffer');
-                this.interruptBuffer[0] = 2; // SIGINT
-                setTimeout(() => {
-                    if (this.pendingRuns.size > 0) {
-                        this.callbacks.onLog('Interrupt did not stop execution — terminating worker.');
-                        this.terminateAndRespawn();
-                    }
-                }, 1500);
-                return;
-            } catch (e) {
-                this.callbacks.onLog('Failed to use interrupt buffer: ' + String(e));
-            }
-        }
-        this.callbacks.onLog('Attempting fallback interrupt via worker message.');
-        const workerRef = this.worker;
-        const ackPromise = new Promise<void>((resolve) => {
-            const onMsg = (ev: MessageEvent) => {
-                const msg = ev.data as any;
-                if (msg.type === 'interrupted' || msg.type === 'interrupt-unavailable' || msg.type === 'error') {
-                    workerRef.removeEventListener('message', onMsg as any);
-                    resolve();
-                }
-            };
-            workerRef.addEventListener('message', onMsg as any);
-            try { workerRef.postMessage({ type: 'interrupt' }); } catch { resolve(); }
-            setTimeout(() => { workerRef.removeEventListener('message', onMsg as any); resolve(); }, 500);
-        });
-        ackPromise.then(() => {
-            this.callbacks.onLog('Fallback interrupt finished — ensuring clean state by respawning worker.');
-            this.terminateAndRespawn();
-        });
+        if (!this.worker) return;
+        this.callbacks.onLog('Stopped: restarting Python.');
+        this.terminateAndRespawn(Object.assign(new Error(), { name: 'KeyboardInterrupt' }));
     }
 
     /** Terminate the worker and reject any pending runs. */
-    terminate(): void {
+    terminate(reason: Error = new Error('Worker terminated')): void {
         // Reject a pending spawnWorker() so any doRun() awaiting this.ready
         // fails fast rather than hanging forever.
         if (this._readyReject) {
@@ -300,7 +268,7 @@ export class PyodideRuntime {
         }
         for (const run of this.pendingRuns.values()) {
             clearTimeout(run.timeout);
-            run.reject(new Error('Worker terminated'));
+            run.reject(reason);
         }
         this.pendingRuns.clear();
         this._queue = Promise.resolve();
@@ -329,8 +297,8 @@ export class PyodideRuntime {
         });
     }
 
-    private terminateAndRespawn(): void {
-        this.terminate();
+    private terminateAndRespawn(reason?: Error): void {
+        this.terminate(reason);
         this.ready = this.spawnWorker();
     }
 
@@ -359,14 +327,6 @@ export class PyodideRuntime {
         }
         if (msg.type === 'ready') {
             this.canStep = !!msg.canStep;
-            try {
-                this.interruptBuffer = new Uint8Array(new SharedArrayBuffer(1));
-                this.interruptBuffer[0] = 0;
-                this.worker?.postMessage({ type: 'setInterruptBuffer', interruptBuffer: this.interruptBuffer });
-                this.callbacks.onLog('Interrupt buffer created and sent to worker');
-            } catch (e) {
-                this.callbacks.onLog('Could not create SharedArrayBuffer for interrupts: ' + String(e));
-            }
             this.callbacks.onReady();
             return;
         }
