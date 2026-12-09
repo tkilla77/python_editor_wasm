@@ -13,7 +13,7 @@
     "node-fetch": "^3.3.2",
     "pyodide": "^314.0.8",
     "thememirror": "^2.0.1",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   },
   "scripts": {
     "build": "vite build",
